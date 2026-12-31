@@ -359,7 +359,7 @@ const macUsageDescriptions = {
   ...MACOS_FOLDER_USAGE_DESCRIPTIONS
 }
 // Developer ID team that signs every release-channel mac build.
-const ORCA_MAC_TEAM_ID = '6CX3WHS9HZ'
+const ORCA_MAC_TEAM_ID = process.env.APPLE_TEAM_ID?.trim() || '6CX3WHS9HZ'
 
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
@@ -1124,11 +1124,11 @@ module.exports = {
     target: [
       {
         target: 'dmg',
-        arch: ['x64', 'arm64']
+        arch: process.env.ORCA_NATIVE_SINGLE_ARCH === '1' ? ['arm64'] : ['x64', 'arm64']
       },
       {
         target: 'zip',
-        arch: ['x64', 'arm64']
+        arch: process.env.ORCA_NATIVE_SINGLE_ARCH === '1' ? ['arm64'] : ['x64', 'arm64']
       }
     ]
   },
@@ -1261,14 +1261,19 @@ module.exports = {
   // Dual-arch builds need target node-pty rebuilds or Intel Macs get arm64 binaries and posix_spawnp failure.
   // beforeBuild performs targeted rebuild then returns false to skip optional cpu-features.
   npmRebuild: true,
-  publish: {
-    provider: 'github',
-    owner: 'stablyai',
-    repo: devChannelRepo ?? 'orca',
-    // Keep main-repo releases draft until release-cut verifies all assets; early --publish always would expose missing Windows installers.
-    releaseType: devChannelRepo ? 'prerelease' : 'draft',
-    ...getWindowsUpdateChannelPublishOptions()
-  }
+  publish: process.env.ORCA_CUSTOM_UPDATE_URL
+    ? {
+        provider: 'generic',
+        url: process.env.ORCA_CUSTOM_UPDATE_URL
+      }
+    : {
+        provider: 'github',
+        owner: 'stablyai',
+        repo: devChannelRepo ?? 'orca',
+        // Keep main-repo releases draft until release-cut verifies all assets; early --publish always would expose missing Windows installers.
+        releaseType: devChannelRepo ? 'prerelease' : 'draft',
+        ...getWindowsUpdateChannelPublishOptions()
+      }
 }
 
 // Stamp the effective channel version where node-mode CLI code can read it.

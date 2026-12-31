@@ -1,5 +1,6 @@
 import { NATIVE_CHAT_IMAGE_OPERATION_PRESENTATION } from '#shared/native-chat/transcript/images/native-chat-generated-image'
-import { useContext } from 'react'
+import { useContext, useState } from 'react'
+import { useTranslatedAssistantText } from '../../translation/native-chat-translator-context'
 import { NativeChatInSubagentSheet } from '../../subagents/native-chat-subagent-sheet-context'
 import { cn } from '@/lib/class-names'
 import { quietBotAnswer } from '../../../../../../shared/bot-quiet-result'
@@ -92,6 +93,15 @@ export function NativeChatAssistantMessageRow({
     prose[0].presentation === NATIVE_CHAT_IMAGE_OPERATION_PRESENTATION &&
     prose.slice(1).every((block) => block.type === 'image-ref')
   const shownWords = viewed ? '' : withLegacyNativeChatIdeasAsList(quiet.words)
+  const [showOriginalEn, setShowOriginalEn] = useState(false)
+  const translation = useTranslatedAssistantText(
+    message.role === 'assistant' && !isSystem && !isNarration ? shownWords : '',
+    streaming
+  )
+  const renderedWords =
+    translation.active && !showOriginalEn && translation.translatedText
+      ? translation.translatedText
+      : shownWords
   // Hide controls on system asides and the still-working frontier, where more content may arrive. In
   // a turn they belong to its holder, which may draw only images when folding hid its words.
   // A subagent's sheet is read-only history: its rows offer no turn actions.
@@ -123,21 +133,35 @@ export function NativeChatAssistantMessageRow({
         runtimeContext={runtimeContext}
         enablePreview={runtimeContext !== undefined}
       />
-      {shownWords ? (
-        <NativeChatPacedMarkdown
-          rowKey={message.id}
-          data-native-chat-find-entry={isSystem ? undefined : message.id}
-          savedRevision={message.journalRevision}
-          content={shownWords}
-          variant="document"
-          className="text-sm"
-          renderCodeBlock={isSystem ? NativeChatPlainCodeBlock : NativeChatCodeBlock}
-          linkifyFilePaths
-          {...(isSystem ? {} : NATIVE_CHAT_QUOTE_SOURCE_PROPS)}
-          visualMessageId={isAgentProse ? message.id : undefined}
-          // Only the live turn’s prose frontier can be mid-sentence; structured rows have no per-row streaming flag.
-          streaming={streaming}
-        />
+      {renderedWords ? (
+        <>
+          <NativeChatPacedMarkdown
+            rowKey={message.id}
+            data-native-chat-find-entry={isSystem ? undefined : message.id}
+            savedRevision={message.journalRevision}
+            content={renderedWords}
+            variant="document"
+            className="text-sm"
+            renderCodeBlock={isSystem ? NativeChatPlainCodeBlock : NativeChatCodeBlock}
+            linkifyFilePaths
+            {...(isSystem ? {} : NATIVE_CHAT_QUOTE_SOURCE_PROPS)}
+            visualMessageId={isAgentProse ? message.id : undefined}
+            // Only the live turn’s prose frontier can be mid-sentence; structured rows have no per-row streaming flag.
+            streaming={streaming}
+          />
+          {translation.active ? (
+            <div className="mt-1 flex items-center gap-2 text-[11px] text-chat-foreground-faint select-none">
+              <button
+                type="button"
+                className="cursor-pointer underline-offset-2 hover:text-chat-foreground hover:underline"
+                onClick={() => setShowOriginalEn((prev) => !prev)}
+              >
+                {showOriginalEn ? '切换中文译文' : '查看英文原文'}
+              </button>
+              {translation.translating ? <span>翻译中…</span> : null}
+            </div>
+          ) : null}
+        </>
       ) : null}
       {quiet.nothingToReport ? (
         <p className="text-sm leading-(--chat-prose-line-height) text-chat-foreground-faint">

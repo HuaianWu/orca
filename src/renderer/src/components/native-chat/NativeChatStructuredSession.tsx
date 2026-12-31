@@ -47,6 +47,7 @@ import {
 } from '@/store/native-chat/mounted-composers/native-chat-composer-ime-hold'
 import { NativeChatPromptSlotNotices } from './composer/controls/NativeChatComposerNotices'
 import { NativeChatAntigravityAuthProvider } from './antigravity-auth/native-chat-antigravity-auth'
+import { NativeChatTranslatorProvider } from './translation/native-chat-translator-context'
 import { useNativeChatInstallSlot } from './host-access/NativeChatInstallSlot'
 import { useNativeChatComposerError } from './composer/controls/use-native-chat-composer-notice'
 import { useNativeChatProvisionalLaunch } from './host-access/use-native-chat-provisional-launch'
@@ -323,7 +324,8 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     }
   }
   return (
-    <NativeChatAntigravityAuthProvider target={install.antigravityAuth}>
+    <NativeChatTranslatorProvider agent={activeAgent} target={props.target}>
+      <NativeChatAntigravityAuthProvider target={install.antigravityAuth}>
       <NativeChatSlackMirrorContext.Provider value={slackMirror}>
         <QueuedMessagesBlockedReason.Provider value={controller.rewind.memberReason}>
           <NativeChatSurface
@@ -488,6 +490,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
           </NativeChatSurface>
         </QueuedMessagesBlockedReason.Provider>
       </NativeChatSlackMirrorContext.Provider>
-    </NativeChatAntigravityAuthProvider>
+      </NativeChatAntigravityAuthProvider>
+    </NativeChatTranslatorProvider>
   )
 }

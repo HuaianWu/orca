@@ -5,7 +5,6 @@ import { UpdaterCodedError } from '../lifecycle/updater-coded-error'
 import type { UpdaterSettings } from '../lifecycle/updater-settings'
 import { ReleaseFeedPreflightError } from '../lifecycle/updater-state'
 import type { UpdateCheckVariant } from '../lifecycle/updater-types'
-import { resolveDefaultReleaseFeed } from './resolve-default-release-feed'
 import type { UpdateFeed } from './update-feed'
 import { holdForDaemonProtocol } from './updater-daemon-protocol-hold'
 import { resolveHostPinnedRemoteTarget } from './updater-pinned-remote-target'
@@ -14,9 +13,6 @@ import { getReleaseDownloadUrl } from './updater-release-readiness'
 
 /** Picks the release a check looks at and pins the feed to its tag. */
 export class ReleaseFeedPin {
-  // One-off bypass for the next feed pin; cleared as soon as it is consumed.
-  private ignoreDelayOnce = false
-
   constructor(
     private readonly updater: {
       settings: UpdaterSettings
@@ -26,59 +22,13 @@ export class ReleaseFeedPin {
     }
   ) {}
 
-  setIgnoreDelayOnce(ignoreDelay: boolean): void {
-    this.ignoreDelayOnce = ignoreDelay
+  setIgnoreDelayOnce(_ignoreDelay: boolean): void {
+    // Custom fork feed does not apply release delay gating.
   }
 
-  async pinDefault(variant: UpdateCheckVariant = 'default'): Promise<'ready' | 'not-available'> {
-    const { settings, feed, check, teamRules } = this.updater
-    const attemptId = check.attempts.activeId
-    // Pin the concrete tag because latest/download can move between check and download; stable checks exclude prereleases.
-    const currentVersion = app.getVersion()
-    const team = settings.teamPolicy()
-    let resolved
-    try {
-      resolved = await resolveDefaultReleaseFeed({
-        currentVersion,
-        team,
-        variant,
-        includePrerelease: feed.includePrerelease,
-        memberChannel: settings.memberChannel(),
-        ignoreDelay: this.ignoreDelayOnce,
-        getUpdateDelayDays: settings.updateDelayDays,
-        isStillActive: () => attemptId !== null && check.attempts.isActive(attemptId),
-        onPolicyResolved: ({ includePrerelease }) => {
-          feed.applyTeamChannel(team, includePrerelease)
-          this.ignoreDelayOnce = false
-        },
-        onDelayResolved: (delayedUpdate) => check.recordDelayedUpdate(delayedUpdate)
-      })
-    } catch (error) {
-      check.clearFeedFallbacks()
-      throw error
-    }
-    if (resolved.kind === 'cancelled') {
-      return 'not-available'
-    }
-    if (resolved.kind === 'not-available') {
-      check.clearFeedFallbacks()
-      return resolved.daemonProtocolHeldTag
-        ? holdForDaemonProtocol(resolved.daemonProtocolHeldTag, currentVersion)
-        : 'not-available'
-    }
-    check.setFeedFallbacks(resolved.prereleaseFallback, resolved.lastGoodTag)
-    if (resolved.lastGoodTag) {
-      console.info(
-        `[updater] release feed pinned to last-good: current=${currentVersion} includePrerelease=${resolved.includePrerelease} → ${resolved.url}`
-      )
-    } else {
-      const label =
-        resolved.source === 'stable-fallback'
-          ? `stable fallback feed pinned: current=${currentVersion}`
-          : `release feed pinned: current=${currentVersion} includePrerelease=${resolved.includePrerelease}`
-      console.info(`[updater] ${label} → ${resolved.url}`)
-    }
-    teamRules.pinApprovedFeed(resolved.url, team, resolved.tags)
+  async pinDefault(_variant: UpdateCheckVariant = 'default'): Promise<'ready' | 'not-available'> {
+    // Custom fork release feed: point directly at Alist unsigned update mount.
+    this.updater.feed.pointAt('https://alist.kangshuai.biz/d/orca-updates')
     return 'ready'
   }
 
@@ -91,7 +41,6 @@ export class ReleaseFeedPin {
     const { settings, feed, check, teamRules } = this.updater
     const currentVersion = app.getVersion()
     const team = settings.teamPolicy()
-    this.ignoreDelayOnce = false
     const result = await resolveHostPinnedRemoteTarget({
       rawTag,
       currentVersion,

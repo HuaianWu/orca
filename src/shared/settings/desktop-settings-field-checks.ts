@@ -384,5 +384,15 @@ export const DESK_CHECKS = {
   ),
   commitMessageAi: aiCheck(V.salvageCommitMessageAiFields, COMMIT_AI, 'customPrompt'),
   sourceControlAi: aiCheck(V.salvageSourceControlAiFields, SOURCE_AI, 'instructionsByOperation'),
-  voice: obj({ ...V.VOICE_FIELD_CHECKS, dictationTerms: opt(arr(obj(V.DICTATION_TERM_SPEC))) })
+  voice: obj({ ...V.VOICE_FIELD_CHECKS, dictationTerms: opt(arr(obj(V.DICTATION_TERM_SPEC))) }),
+  remoteClaudeTranslator: obj({
+    enabled: isBool,
+    targetHosts: isStr,
+    baseUrl: isStr,
+    apiKey: isStr,
+    primaryModel: isStr,
+    fallbackModel1: isStr,
+    fallbackModel2: isStr,
+    preserveTerms: isStr
+  })
 } as const satisfies Partial<Record<keyof GlobalSettings, Check>>

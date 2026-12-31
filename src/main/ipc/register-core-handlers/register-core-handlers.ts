@@ -82,6 +82,7 @@ import { registerLazyRareIpcHandlers } from './lazy-rare-ipc-handlers'
 import { registerLazyAccountAndDiagnosticIpcHandlers } from './lazy-account-and-diagnostic-ipc-handlers'
 import { registerLazySecondaryIpcHandlers } from './lazy-secondary-ipc-handlers'
 import { registerLazySetupIpcHandlers } from './lazy-setup-ipc-handlers'
+import { registerRemoteClaudeTranslatorHandlers } from '../remote-claude-translator'
 
 let registration: Promise<void> | null = null
 
@@ -159,6 +160,7 @@ export async function registerCoreHandlers({
       sendToAllFullWindows
     )
     registerWslDistroUnregisteredHandler(ipcMain)
+    registerRemoteClaudeTranslatorHandlers()
     registerLazyRareIpcHandlers(store)
     registerLazySetupIpcHandlers(store, codexAccounts, keybindings)
     registerLazyCodexAccountHandlers(codexAccounts, () => store.getSettings())

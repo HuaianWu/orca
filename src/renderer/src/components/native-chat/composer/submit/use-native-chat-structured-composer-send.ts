@@ -53,6 +53,11 @@ import {
   admitNativeChatPastedText,
   projectNativeChatPastedText
 } from '../../paste/native-chat-composer-pasted-text-references'
+import {
+  translatePromptToEnglish,
+  useNativeChatTranslator
+} from '../../translation/native-chat-translator-context'
+import { containsCjk } from '#shared/native-chat/settings/remote-claude-translator-settings'
 
 export type UseNativeChatStructuredComposerSendArgs = {
   agent: AgentType
@@ -89,6 +94,7 @@ export function useNativeChatStructuredComposerSend({
 }: UseNativeChatStructuredComposerSendArgs): NativeChatStructuredComposerSend {
   const pendingModeScopeRef = useRef<string | null>(null)
   const shownScopeRef = useRef(draftScopeKey)
+  const translator = useNativeChatTranslator()
   useLayoutEffect(() => {
     shownScopeRef.current = draftScopeKey
   }, [draftScopeKey])
@@ -177,6 +183,17 @@ export function useNativeChatStructuredComposerSend({
       }
       const { reply } = quoted
       text = quoted.text
+      const isCommandSubmission = hostCommand || classifySend(text) === 'command'
+      if (translator.active && translator.config && !isCommandSubmission && containsCjk(text)) {
+        const translated = await translatePromptToEnglish(text, translator.config)
+        if (translated.error) {
+          structuredTransport.onError(
+            `Translation to English failed (blocked sending Chinese to remote Claude): ${translated.error}`
+          )
+          return false
+        }
+        text = translated.text
+      }
       const submission = captureNativeChatComposerSubmission(draftScopeKey)
       let consumed = false
       let replyTakenAt: number | undefined
@@ -334,7 +351,8 @@ export function useNativeChatStructuredComposerSend({
       composingSubmissionRef,
       setCaret,
       setDraft,
-      structuredTransport
+      structuredTransport,
+      translator
     ]
   )
 }

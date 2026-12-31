@@ -1,4 +1,5 @@
-import { useContext } from 'react'
+import { useContext, useState } from 'react'
+import { lookupOriginalUserPrompt } from '../../translation/native-chat-translator-context'
 import { NativeChatSetupButton } from '../../host-access/NativeChatSetupButton'
 import { NativeChatTranscriptSignInNotice } from '../../host-access/NativeChatSignInRow'
 import { NativeChatUserBubble } from './NativeChatUserBubble'
@@ -145,6 +146,8 @@ export function NativeChatUserMessageRow({
   deliveryNotice?: NativeChatDeliveryNotice
 }): React.JSX.Element {
   const t = useTranslate()
+  const [showSentEn, setShowSentEn] = useState(false)
+  const originalZh = !message.from && markdown ? lookupOriginalUserPrompt(markdown) : undefined
   // Agent-authored input belongs to the turn but uses a left-aligned sender row instead of the person’s bubble.
   const from = message.from
   const sending = deliveryNotice?.sending === true
@@ -227,7 +230,7 @@ export function NativeChatUserMessageRow({
               messageId={message.id}
               prose={prose}
               markdown={markdown}
-              shownMarkdown={shownMarkdown}
+              shownMarkdown={originalZh && !showSentEn ? originalZh : shownMarkdown}
               drawn={drawn}
               replyQuote={replyQuote}
               structuredAttachments={structuredAttachments}
@@ -238,7 +241,7 @@ export function NativeChatUserMessageRow({
           ) : markdown ? (
             <NativeChatUserMessageBody
               messageId={message.id}
-              markdown={shownMarkdown}
+              markdown={originalZh && !showSentEn ? originalZh : shownMarkdown}
               drawnMarkdown={drawn}
               structuredAttachments={structuredAttachments}
               runtimeContext={runtimeContext}
@@ -255,6 +258,15 @@ export function NativeChatUserMessageRow({
           )}
         </NativeChatUserBubble>
       )}
+      {originalZh ? (
+        <button
+          type="button"
+          className="mt-0.5 cursor-pointer text-[11px] text-chat-foreground-faint underline-offset-2 select-none hover:text-chat-foreground hover:underline"
+          onClick={() => setShowSentEn((prev) => !prev)}
+        >
+          {showSentEn ? '显示中文原文' : '查看已发英文'}
+        </button>
+      ) : null}
       {message.sentAs === 'goal' ? (
         <div className="flex items-center gap-1 text-xs text-chat-foreground-faint">
           <Goal className="size-3" aria-hidden />
